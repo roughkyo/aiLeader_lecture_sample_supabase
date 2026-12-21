@@ -140,10 +140,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
-  const hasKey = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const hasCf = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim());
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const provider = hasCf ? 'Cloudflare Workers AI' : hasGemini ? 'Gemini API(대안)' : '미설정';
+  const model = hasCf
+    ? process.env.CF_MODEL?.trim() || '@cf/google/gemma-4-26b-a4b-it'
+    : process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   console.log(`level-reader 로컬 서버 실행 중: http://${HOST}:${PORT}`);
-  console.log(`모델: ${model} | GEMINI_API_KEY: ${hasKey ? '설정됨' : '미설정'}`);
+  console.log(`AI: ${provider} | 모델: ${model} | CLOUDFLARE_ACCOUNT_ID·CLOUDFLARE_API_TOKEN: ${hasCf ? '설정됨' : '미설정'}`);
   const on = (name) => (process.env[name]?.trim() ? '설정됨' : '미설정');
   console.log(`SUPABASE_URL: ${on('SUPABASE_URL')} | SUPABASE_SECRET_KEY: ${on('SUPABASE_SECRET_KEY')} | TEACHER_CODE: ${on('TEACHER_CODE')}`);
   console.log(`교사 화면: http://${HOST}:${PORT}/teacher.html`);

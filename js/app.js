@@ -8,7 +8,7 @@ const LEVELS = {
   basic: { label: '기초', file: '기초.md' },
   normal: { label: '보통', file: '보통.md' },
   advanced: { label: '심화', file: '심화.md' },
-  multicultural: { label: '다문화', file: '다문화.md' },
+  multicultural: { label: '언어 지원', file: '다문화.md' },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +25,7 @@ const els = {
 
 const state = {
   level: null,        // 지금 보고 있는 수준
-  lastLevel: null,    // 다문화 모드를 켜기 전에 보던 수준
+  lastLevel: null,    // 언어 지원 모드를 켜기 전에 보던 수준
   multicultural: false,
   loadToken: 0,       // 빠르게 여러 번 눌렀을 때 늦게 온 응답 무시
 };
@@ -81,7 +81,7 @@ function prepareMarkdown(md) {
   return text.trim();
 }
 
-// breaks: 다문화 자료는 한 줄에 한 문장씩 써 두었으므로 줄바꿈을 그대로 살림
+// breaks: 언어 지원 자료는 한 줄에 한 문장씩 써 두었으므로 줄바꿈을 그대로 살림
 function renderMarkdown(md, { breaks = false } = {}) {
   if (!window.marked || !window.DOMPurify) {
     throw new Error('LIB_NOT_LOADED');

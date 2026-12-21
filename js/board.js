@@ -32,7 +32,7 @@ const LEVEL_LABEL = {
   basic: '기초',
   normal: '보통',
   advanced: '심화',
-  multicultural: '다문화',
+  multicultural: '언어 지원',
 };
 
 const CLASS_CODE_RE = /^[0-9A-Za-z-]{1,20}$/;

@@ -37,7 +37,7 @@
 │  └─ js/student.js                       # 반 코드·학번 검사, 저장 요청
 ├─ teacher.html · js/teacher.js           # 교사 화면
 ├─ api/
-│  ├─ feedback.js                         # 4차시 서버 함수 — Gemini 소크라테스식 힌트
+│  ├─ feedback.js                         # 4차시 서버 함수 — Cloudflare Workers AI 소크라테스식 힌트(Gemini는 대안)
 │  ├─ submit.js                           # 저장: answers / questions
 │  ├─ results.js                          # 교사 조회(교사 코드 필요)
 │  └─ _store.js                           # 공통: 입력 검사 + Supabase REST 호출
@@ -52,8 +52,10 @@
 
 | 이름 | 용도 |
 |---|---|
-| `GEMINI_API_KEY` | 힌트(4차시와 같음). **`GEMINI_MODEL` 줄이 아니라 이 줄에 넣기** |
-| `GEMINI_MODEL` | (선택) 비워 두면 `gemini-3.5-flash-lite` |
+| `CLOUDFLARE_ACCOUNT_ID` | 힌트용 Cloudflare Account ID(4차시와 같음) |
+| `CLOUDFLARE_API_TOKEN` | 힌트용 Workers AI API 토큰. 서버 함수에서만 읽음. 대화·저장소에 붙여넣지 않기 |
+| `CF_MODEL` | (선택) 비워 두면 `@cf/google/gemma-4-26b-a4b-it` |
+| `GEMINI_API_KEY` | (대안) Gemini를 쓸 때만. 만 18세 미만 학생이 접근하는 앱에는 사용 금지(약관 확인 필요) |
 | `SUPABASE_URL` | Supabase 프로젝트 주소 `https://<프로젝트ID>.supabase.co` |
 | `SUPABASE_SECRET_KEY` | 모든 권한 키(`sb_secret_…`). 서버 함수에서만 읽음. Publishable key가 아님 |
 | `TEACHER_CODE` | 교사 조회 코드(교사가 정함) |

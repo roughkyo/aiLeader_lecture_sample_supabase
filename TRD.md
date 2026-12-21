@@ -13,10 +13,10 @@
 | 화면 | **HTML + CSS + 순수 JavaScript(ES Modules)**, 빌드 도구 없음 | 연수 교사가 파일을 열어 읽을 수 있음. 4차시 슬라이드의 "내가 정한 HTML·CSS·JS" 방향 |
 | 학습 자료 | `materials/*.md` 4종(기초·보통·심화·다문화) + `materials/activities.json` | 교사가 Claude Code 대화로 만들고 검토한 파일을 그대로 씀. **자료 생성에는 API를 쓰지 않음** |
 | 마크다운 표시 | CDN `marked@12.0.2` + `dompurify@3.1.6` | md를 HTML로 바꾼 뒤 DOMPurify로 정리해서 화면에 넣음 |
-| 서버 함수 | **`api/feedback.js` 1개** (Node.js 20+, `export default async function handler(req, res)`) | Gemini 키를 숨기는 유일한 자리. 소크라테스식 힌트만 담당 |
-| AI | **Gemini Interactions API** (`POST /v1beta/interactions`), SDK 없이 `fetch` 호출 | npm 패키지 없이 동작. 응답을 JSON 스키마로 강제 |
-| 모델 | 환경변수 `GEMINI_MODEL`, 기본값 **`gemini-3.5-flash-lite`** (`gemini-3.8-flash`로 바꿔 쓸 수 있음) | 무료 등급에서 빠르게 응답. 모델명은 연수 당일 AI Studio에서 다시 확인 |
-| 추론 강도 | 환경변수 `GEMINI_THINKING_LEVEL`, 기본값 **`low`** | 두 모델 공통으로 쓸 수 있는 값 |
+| 서버 함수 | **`api/feedback.js` 1개** (Node.js 20+, `export default async function handler(req, res)`) | AI 토큰(Cloudflare·Gemini 공통)을 숨기는 유일한 자리. 소크라테스식 힌트만 담당 |
+| AI(기본) | **Cloudflare Workers AI** OpenAI 호환 `POST https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`, SDK 없이 `fetch` 호출 | npm 패키지 없이 동작. 무료 일일 한도 안에서 실습 가능(한도·약관은 수업 전 확인) |
+| 모델(기본) | 환경변수 `CF_MODEL`, 기본값 **`@cf/google/gemma-4-26b-a4b-it`** | 사전 시험(3모델×6케이스×3회)에서 판정 일치 100%, 평균 2.5초. 모델명·한도는 수업 당일 공식 문서에서 다시 확인 |
+| AI(대안) | **Gemini Interactions API** (`POST /v1beta/interactions`), 환경변수 `GEMINI_API_KEY`·`GEMINI_MODEL`·`GEMINI_THINKING_LEVEL` | Cloudflare 값이 없을 때만 사용. 약관상 만 18세 이상만 가능해 학생 접근 앱에는 쓰지 않음(확인 필요) |
 | 로컬 실행 | `dev-server.mjs` (`npm run dev`, 외부 패키지 없음) | 정적 파일 + `/api/feedback`을 한 번에 실행 |
 | 기기 저장 | **쓰지 않음** (`localStorage`·쿠키 없음) | 집중 기록·답·힌트는 메모리에만 두고 화면에만 표시 |
 | 배포 | GitHub 저장소 → **Vercel**(화면·서버 함수). DB는 **Supabase** | 서버 함수가 Node 형식이라 코드 변경 없이 올림. 상세는 11절 |
@@ -59,12 +59,12 @@ level-reader/                  # package.json의 name
    수준 카드 선택 ─▶ GET materials/{수준}.md ─▶ marked → DOMPurify → 화면
                  └▶ GET materials/activities.json ─▶ 본문 중간 활동·형성평가(브라우저에서 채점)
    서술형 [💡 힌트 받기] ─(POST /api/feedback {mode:"hint", step, …})─▶ [서버 함수 api/feedback.js]
-                                                                       │  GEMINI_API_KEY (환경변수)
+                                                                       │  CLOUDFLARE_ACCOUNT_ID·CLOUDFLARE_API_TOKEN·CF_MODEL (환경변수)
                                                                        ▼
-                                                    [Gemini Interactions API  POST /v1beta/interactions]
+                                                    [Cloudflare Workers AI  POST …/ai/v1/chat/completions]   (대안: Gemini)
    ◀────────────── 200 { step, hint } ◀── JSON 파싱 · 정답 누출 검사(최대 2회 호출) ◀──┘
 ```
-- **Gemini를 부르는 곳은 서술형 힌트 1곳뿐**임. 수준 변환·다문화 자료는 미리 만든 md 파일을 읽음
+- **AI를 부르는 곳은 서술형 힌트 1곳뿐**임. 수준 변환·다문화 자료는 미리 만든 md 파일을 읽음
 - 객관식·골라 넣기·빈칸·중요 단어 찾기·서술형 핵심어 점검은 모두 브라우저에서 채점함(서버 호출 없음)
 
 ## 4. 데이터 형식
@@ -121,7 +121,7 @@ level-reader/                  # package.json의 name
 ### 5-1. 공통
 - 요청·응답 `Content-Type: application/json`. 응답 헤더 `Cache-Control: no-store`
 - `POST`가 아니면 405 `METHOD_NOT_ALLOWED` + `Allow: POST`
-- 키: `process.env.GEMINI_API_KEY`(앞뒤 공백 제거). 없으면 500 `NO_KEY`
+- 키: `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN`(앞뒤 공백 제거, Account ID는 영문·숫자 8~64자 검사). 둘 중 하나라도 없으면 `GEMINI_API_KEY`(대안)를 찾고, 그것도 없으면 500 `NO_KEY`
 - 요청 본문이 문자열이면 서버에서 `JSON.parse`. 실패하면 400 `BAD_REQUEST`
 - 서버는 원문·학생 답·질문을 로그에 남기지 않음. 오류 로그에는 HTTP 상태와 모델 이름만 남김
 
@@ -179,19 +179,19 @@ level-reader/                  # package.json의 name
 | 2 | 본문에 나온 핵심 낱말을 하나 골라 넣어서 다시 써 볼까요? |
 | 3 | 본문에서 질문과 같은 낱말이 나오는 절을 다시 읽어 볼까요? |
 
-- 힌트 1번 요청에 Gemini 호출은 **최대 2회**
+- 힌트 1번 요청에 AI 호출은 **최대 2회**
 
 ### 5-6. 오류 응답과 화면 안내
 | HTTP | `error` | 발생 조건 | 화면 안내(`activities.js` `HINT_ERRORS`) |
 |---|---|---|---|
 | 400 | `BAD_REQUEST` (+ `detail`) | 5-2 검사 실패, JSON 파싱 실패 | 요청 형식이 맞지 않아요. |
 | 405 | `METHOD_NOT_ALLOWED` | POST가 아님 | 기본 문구 |
-| 500 | `NO_KEY` | `GEMINI_API_KEY` 없음 | 서버에 GEMINI_API_KEY가 없어요. .env.local 또는 배포 환경변수를 확인해 주세요. |
-| 429 | `RATE_LIMIT` | Gemini가 429 반환 | 요청이 많아요. 30초쯤 뒤에 다시 눌러 주세요. |
-| 502 | `BAD_KEY` | Gemini 400·401·403 + 오류 본문에 api key·unauthenticated·permission | API 키가 올바르지 않아요. AI Studio에서 키를 다시 확인해 주세요. |
-| 502 | `AI_ERROR` | 그 밖의 Gemini 오류, 네트워크 실패 | 기본 문구 |
-| 502 | `BAD_AI_OUTPUT` | 출력이 JSON이 아니거나 `hint`가 비어 있음(재시도 없음) | 기본 문구 |
-| 504 | `TIMEOUT` | Gemini 응답 25초 초과(`AbortController`) | 힌트를 만드는 데 시간이 오래 걸려요. 다시 눌러 주세요. |
+| 500 | `NO_KEY` | `CLOUDFLARE_*` 값(대안: `GEMINI_API_KEY`) 없음 | 서버에 AI 토큰(CLOUDFLARE_API_TOKEN)이 없어요. .env.local 또는 배포 환경변수를 확인해 주세요. |
+| 429 | `RATE_LIMIT` | AI 서비스가 429 반환, 또는 오류 본문에 neuron·quota·rate limit(무료 일일 한도 초과) | 요청이 많아요. 30초쯤 뒤에 다시 눌러 주세요. |
+| 502 | `BAD_KEY` | Cloudflare 401·403(대안 Gemini: 400·401·403 + 오류 본문에 api key·unauthenticated·permission) | AI 토큰이 올바르지 않아요. Cloudflare 대시보드에서 토큰을 다시 확인해 주세요. |
+| 502 | `AI_ERROR` | 그 밖의 AI 서비스 오류, 네트워크 실패 | 기본 문구 |
+| 502 | `BAD_AI_OUTPUT` | 출력이 비어 있음(Cloudflare는 문장만 받아 `<think>`·따옴표·JSON 껍데기를 걷어냄. Gemini 대안은 JSON `hint`가 비어 있을 때) | 기본 문구 |
+| 504 | `TIMEOUT` | AI 응답 25초 초과(`AbortController`) | 힌트를 만드는 데 시간이 오래 걸려요. 다시 눌러 주세요. |
 | 500 | `AI_ERROR` | 예상하지 못한 서버 오류 | 기본 문구 |
 | — | `NO_SERVER` | JSON이 아닌 404·405·501 응답(정적 서버로 연 경우) | 힌트 서버가 켜져 있지 않아요. 로컬 개발 서버(npm run dev)로 실행했는지 확인해 주세요. |
 | — | `NETWORK` | `fetch` 자체 실패 | 인터넷 연결을 확인해 주세요. |
@@ -199,7 +199,39 @@ level-reader/                  # package.json의 name
 - 기본 문구: "힌트를 받지 못했어요. 잠시 뒤 다시 눌러 주세요."
 - 로컬 개발 서버는 요청 본문이 1MB를 넘으면 413 `SERVER_ERROR`를 돌려줌
 
-## 6. Gemini 호출 세부 (`callGemini()`)
+## 6. AI 호출 세부
+### 6-1. 기본: Cloudflare Workers AI (`callCloudflare()`)
+요청
+```http
+POST https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions
+Content-Type: application/json
+Authorization: Bearer {CLOUDFLARE_API_TOKEN}
+```
+```json
+{
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "messages": [
+    { "role": "system", "content": "…7절 시스템 지시문…" },
+    { "role": "user", "content": "…7절 사용자 입력…" }
+  ],
+  "temperature": 0.3,
+  "max_completion_tokens": 400,
+  "chat_template_kwargs": { "enable_thinking": false }
+}
+```
+| 항목 | 값 | 비고 |
+|---|---|---|
+| 토큰 전달 | `Authorization: Bearer` 헤더 | 서버 함수에서만 읽음. 브라우저·저장소·로그에 노출 금지 |
+| 출력 형식 | 학생에게 보여 줄 힌트 문장만 | `response_format`을 쓰지 않고, 서버가 `<think>`·코드 펜스·JSON `{hint}`·따옴표를 걷어냄(`cleanHintText()`) |
+| `temperature` | 0.3 | 힌트 문장이 매번 크게 달라지지 않게 함 |
+| `max_completion_tokens` | 400 | 힌트는 1~2문장 |
+| `enable_thinking` | `false` | 지연·사용량 절감 |
+| 제한 시간 | 25초 | 넘으면 504 `TIMEOUT` |
+| 무료 한도 | 하루 10,000 Neurons(UTC 00:00 = KST 09:00 초기화) | 초과 시 요청 실패(429 `RATE_LIMIT`로 안내). 수치는 수업 당일 공식 문서에서 확인 |
+
+응답 처리: `choices[0].message.content`를 `cleanHintText()`로 정리해 `hint`로 반환. 비면 502 `BAD_AI_OUTPUT`
+
+### 6-2. 대안: Gemini API (`callGemini()`, Cloudflare 값이 없을 때만 사용)
 요청
 ```http
 POST https://generativelanguage.googleapis.com/v1beta/interactions
@@ -229,7 +261,7 @@ Api-Revision: 2026-05-20
 | 항목 | 값 | 비고 |
 |---|---|---|
 | 키 전달 | `x-goog-api-key` 헤더 | 주소(쿼리 문자열)에 키를 넣지 않음 |
-| `store` | `false` | 학생 답·본문을 Gemini 쪽에 저장하지 않음 |
+| `store` | `false` | 학생 답·본문을 Gemini 쪽에 저장하지 않음(Cloudflare는 해당 설정 없음, 약관 확인 필요) |
 | `temperature` 등 샘플링 값 | 보내지 않음 | 지원 중단된 파라미터라 제거함 |
 | `max_output_tokens` | 1024 | 힌트는 1~2문장 |
 | 제한 시간 | 25초 | 넘으면 504 `TIMEOUT` |
@@ -241,6 +273,8 @@ Api-Revision: 2026-05-20
 모델·추론 강도 설정(`resolveConfig()`)
 | 환경변수 | 기본값 | 허용값 | 규칙 |
 |---|---|---|---|
+| `CF_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | Workers AI 모델 ID | 비우면 기본값(기본 경로 전용) |
+| `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN` | 없음 | — | 둘 다 있으면 Cloudflare 사용 |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | 예: `gemini-3.5-flash-lite`, `gemini-3.8-flash` | 비우면 기본값 |
 | `GEMINI_THINKING_LEVEL` | `low` | `minimal`·`low`·`medium`·`high` | 그 밖의 값·빈칸은 `low`. `gemini-3.8-flash`는 `minimal`을 지원하지 않아 `low`로 바꿈 |
 
@@ -298,17 +332,17 @@ Api-Revision: 2026-05-20
 | 저장소 보호 | `.gitignore`에 `.env`, `.env.*` 제외(`.env.example`만 허용). 첫 커밋 전에 확인 |
 | 소스·비밀 파일 열람 차단 | `dev-server.mjs`가 `/.`로 시작하거나 `/.`가 들어 있는 경로, `/api/` 아래 파일을 403으로 막음. 폴더 밖 경로도 403 |
 | 키 노출 점검 | 개발자 도구 Sources·Network에서 키 앞부분 검색, GitHub 저장소 검색 → 0건 |
-| 학생 정보 | 이름·번호 입력 칸 없음. 서버 로그에 본문·답을 남기지 않음. Gemini에도 `store: false` |
+| 학생 정보 | 이름·번호 입력 칸 없음. 서버 로그에 본문·답을 남기지 않음. AI 서비스에 학습·보관 목적으로 저장하지 않는 조건을 수업 전 약관으로 확인(Gemini 대안은 `store: false`) |
 | 입력 크기 | 5-2 표의 글자 수 제한, 로컬 서버 요청 본문 1MB 상한 |
-| 호출 횟수 | 서술형 문항당 힌트 3회(브라우저 기준), 요청 1번에 Gemini 최대 2회 |
+| 호출 횟수 | 서술형 문항당 힌트 3회(브라우저 기준), 요청 1번에 AI 호출 최대 2회 |
 | 알려진 한계 | 정답·모범 답안이 `activities.json`과 힌트 요청에 들어 있어 개발자 도구로 볼 수 있음 → 4차시는 허용, 5차시 "화면에 안 보임 ≠ 접근 불가"(RLS) 수업 사례로 씀. 힌트 횟수 제한도 브라우저 기준이라 새로고침하면 다시 3회가 됨 |
 | 화면 출력 | md는 DOMPurify로 정리한 뒤 넣고, AI 응답은 `textContent`로만 넣음 |
 
 ## 10. 로컬 개발
 1. Node.js 20 이상 확인(외부 npm 패키지 설치 없음)
-2. `.env.example`을 복사해 `.env.local` 만들기 → `GEMINI_API_KEY`에 AI Studio 키 입력. `GEMINI_MODEL`·`GEMINI_THINKING_LEVEL`은 비워 두면 기본값
+2. `.env.example`을 복사해 `.env.local` 만들기 → `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN`에 Cloudflare 값 입력. `CF_MODEL`은 비워 두면 기본값(Gemini 대안은 `GEMINI_API_KEY`)
 3. `npm run dev` → `http://127.0.0.1:5173` (포트·주소는 `PORT`·`HOST` 환경변수로 바꿀 수 있음)
-4. 서버 시작 로그에서 "모델: … | GEMINI_API_KEY: 설정됨" 확인
+4. 서버 시작 로그에서 "AI: Cloudflare Workers AI | 모델: … | CLOUDFLARE_ACCOUNT_ID·CLOUDFLARE_API_TOKEN: 설정됨" 확인
 - `.env`와 `.env.local`을 모두 읽고, 같은 이름은 `.env.local` 값이 우선함
 - `index.html`을 파일로 직접 열면(`file://`) 자료를 읽지 못함 → 반드시 로컬 서버 주소로 열기
 
@@ -324,7 +358,7 @@ Api-Revision: 2026-05-20
 
 ### 11-2. 5차시 진행 순서
 4차시는 로컬 테스트로 끝나 있고, 5차시는 아래 순서로 진행한다.
-1. **Vercel 배포**: Claude Code 프롬프트로 GitHub 저장소를 Vercel에 배포. `GEMINI_API_KEY`는 Vercel 환경변수에 등록(값은 직접 입력, 대화에 쓰지 않음)
+1. **Vercel 배포**: Claude Code 프롬프트로 GitHub 저장소를 Vercel에 배포. `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN`·`CF_MODEL`은 Vercel 환경변수에 등록(값은 직접 입력, 대화에 쓰지 않음)
 2. **배포 확인**: 배포 주소 접속, 수준 선택·집중 모드·힌트 동작, 휴대폰 접속, 키 노출 점검
 3. **Supabase 준비**: 가입, 프로젝트 생성(지역·DB 비밀번호), 설계 문서 수정
 4. **DB 완료**: `supabase/migrations/20261126113000_create_answers_questions.sql`을 SQL Editor에서 실행(표 2개, RLS), Project URL·secret key를 `.env.local`에 입력해 로컬 시험
@@ -345,7 +379,7 @@ Api-Revision: 2026-05-20
 | 3 | 질문 없이 힌트 3번 | 1→2→3단계 내용이 다르고, 4번째는 버튼이 잠김 |
 | 4 | 다문화 수준 + 중국어 선택 후 힌트 | 쉬운 한국어 + 핵심 낱말 뒤 괄호에 중국어 뜻 |
 | 5 | 힌트 요청 중 콘솔 확인 | 콘솔 오류 0건 |
-| 6 | `.env.local`에서 키를 지우고 서버 재시작 후 힌트 | "서버에 GEMINI_API_KEY가 없어요…" |
+| 6 | `.env.local`에서 키를 지우고 서버 재시작 후 힌트 | "서버에 AI 토큰(CLOUDFLARE_API_TOKEN)이 없어요…" |
 | 7 | 키를 틀린 값으로 바꾸고 힌트 | "API 키가 올바르지 않아요…" |
 | 8 | `python -m http.server` 같은 정적 서버로 열고 힌트 | "힌트 서버가 켜져 있지 않아요…" |
 | 9 | 브라우저에서 `/.env.local`, `/api/feedback.js` 직접 열기 | 403 Forbidden |
@@ -355,8 +389,8 @@ Api-Revision: 2026-05-20
 ## 13. v1 설계와 달라진 점
 | v1 설계(구현 전) | v2 실제 구현 | 이유 |
 |---|---|---|
-| 교사 화면 `index.html`에서 원문 → Gemini로 3수준 변환(`mode: "convert"`) | 교사가 Claude Code 대화로 `materials/*.md`를 만들고 검토 | 자료 생성에는 API가 필요 없음. API는 힌트 1곳만 쓰기로 결정 |
-| 학생 기기에서 다문화 자료를 Gemini로 생성(`mode: "multicultural"`) | 미리 만든 `다문화.md` 사용 | 같은 이유. 교사가 검토한 자료만 학생에게 보여 줌 |
+| 교사 화면 `index.html`에서 원문 → AI로 3수준 변환(`mode: "convert"`) | 교사가 Claude Code 대화로 `materials/*.md`를 만들고 검토 | 자료 생성에는 API가 필요 없음. API는 힌트 1곳만 쓰기로 결정 |
+| 학생 기기에서 다문화 자료를 AI로 생성(`mode: "multicultural"`) | 미리 만든 `다문화.md` 사용 | 같은 이유. 교사가 검토한 자료만 학생에게 보여 줌 |
 | `learn.html?id=…` 공유 링크·QR, `api/materials.js` + 저장소(ShareDoc) | 구현하지 않음. 자료는 저장소의 `materials/` 폴더에서 바로 읽음 | 4차시 범위 축소. 자료 저장은 5차시 Supabase에서 다룸 |
 | `generateContent` + `gemini-2.5-flash` + `temperature` | Interactions API + `gemini-3.5-flash-lite`(기본) + `thinking_level` | 최신 API로 전환, 지원 중단 파라미터 제거 |
 | 확인 질문 3개(choice·choice·essay) | 본문 중간 활동 4개 + 형성평가 5개(choice·choice·select·blank·essay) | 수업 활동을 늘림 |
@@ -374,7 +408,7 @@ Api-Revision: 2026-05-20
 | 교사가 결과를 볼 수 없음 | `teacher.html` + `api/results.js`, 교사 코드(`TEACHER_CODE`) 확인 |
 | 학생을 구분하는 값이 없음 | 시작 화면에 **반 코드·학번** 입력(실명 입력 없음) |
 | 힌트 횟수 제한이 브라우저 기준 | 그대로 유지(DB 기준 제한은 열린 질문) |
-| 환경변수 `GEMINI_API_KEY` 1개 | `SUPABASE_URL`·`SUPABASE_SECRET_KEY`·`TEACHER_CODE` 추가 |
+| 환경변수 `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN`·`CF_MODEL` 3개 | `SUPABASE_URL`·`SUPABASE_SECRET_KEY`·`TEACHER_CODE` 추가 |
 - `api/feedback.js`의 요청 형식(5-2)은 그대로 둠. 질문 저장은 `api/feedback.js`가 아니라 **브라우저가 힌트를 받은 뒤 `api/submit.js`를 따로 호출**해서 함(힌트 기능과 저장 기능을 분리해, 저장이 실패해도 힌트는 그대로 동작)
 
 ### 14-2. 데이터 모델 (Postgres)
@@ -481,7 +515,7 @@ SQL 파일: `supabase/migrations/20261126113000_create_answers_questions.sql` (S
 ### 14-7. 환경변수
 | 이름 | 용도 | 비고 |
 |---|---|---|
-| `GEMINI_API_KEY` | 힌트(4차시) | 변경 없음 |
+| `CLOUDFLARE_ACCOUNT_ID`·`CLOUDFLARE_API_TOKEN`·`CF_MODEL` | 힌트(4차시, Cloudflare Workers AI) | 변경 없음 |
 | `SUPABASE_URL` | 프로젝트 주소 | 서버 함수에서만 읽음 |
 | `SUPABASE_SECRET_KEY` | 모든 권한 키 | 서버 함수에서만 읽음. 코드·대화창에 붙여넣지 않음 |
 | `TEACHER_CODE` | 교사 조회 코드 | 교사가 정함. 저장소에 쓰지 않음 |
@@ -496,7 +530,7 @@ SQL 파일: `supabase/migrations/20261126113000_create_answers_questions.sql` (S
 | 4 | 개발자 도구에서 publishable key로 `answers` 조회·삽입 | 권한 오류로 거부(빈 결과 또는 오류) |
 | 5 | 휴대폰에서 제출 → PC 교사 화면에서 조회 | 같은 기록이 보임 |
 | 6 | 교사 코드 없이 `/api/results` 호출 | 401 |
-\1| 8 | 배포 주소(Vercel)에서 학생 화면 열기 → 힌트 받기 | 첫 화면이 열리고 힌트가 동작(`GEMINI_API_KEY`를 Vercel 환경변수에 등록) |
+\1| 8 | 배포 주소(Vercel)에서 학생 화면 열기 → 힌트 받기 | 첫 화면이 열리고 힌트가 동작(`CLOUDFLARE_*` 3개를 Vercel 환경변수에 등록) |
 | 9 | Vercel 환경변수 4개 등록 → 재배포 → 배포 주소에서 제출·조회 | `answers`·`questions`에 줄이 생기고 교사 화면에서 같은 기록이 보임 |
 | 10 | 휴대폰으로 제출 → PC 교사 화면에서 조회 | 같은 기록이 보임(다른 기기 확인) |
 
