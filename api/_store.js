@@ -4,7 +4,7 @@
 // - 학생 답·질문은 로그에 남기지 않는다. 오류 로그에는 HTTP 상태와 표 이름, PostgREST 오류 코드만 남긴다.
 // 파일명이 _로 시작하는 것은 "서버 함수(경로)가 아니라 공통 도구"라는 뜻이다.
 
-export const LEVELS = ['basic', 'normal', 'advanced', 'multicultural'];
+export const LEVELS = ['basic', 'normal', 'advanced'];   // 언어 지원은 수준이 아니라 lang_support 열(true/false)로 따로 저장
 export const CLASS_CODE_RE = /^[0-9A-Za-z-]{1,20}$/;   // 반 코드(예: 1-3). 이름 같은 한글은 받지 않는다
 // 출석번호(1~99) 또는 4~5자리 학번(학년 1~6 + 반 1~29 + 번호 01~59)
 export const STUDENT_NO_RE = /^([1-9][0-9]?|[1-6][1-9](0[1-9]|[1-5][0-9])|[1-6](0[1-9]|[12][0-9])(0[1-9]|[1-5][0-9]))$/;
@@ -58,6 +58,7 @@ export function validateStudent(b) {
     return 'studentNo 형식 오류';
   }
   if (!LEVELS.includes(b.level)) return 'level 값 오류';
+  if (b.langSupport !== undefined && typeof b.langSupport !== 'boolean') return 'langSupport 값 오류';
   return null;
 }
 

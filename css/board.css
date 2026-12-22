@@ -511,11 +511,6 @@ body.clay-page {
   box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.55), inset 0 -3px 5px rgba(154, 34, 22, 0.25);
 }
 
-.bar-fill.is-level-multicultural {
-  background: linear-gradient(145deg, #43d4a5, #149f74);
-  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.55), inset 0 -3px 5px rgba(8, 96, 68, 0.25);
-}
-
 .bar-fill.is-hint-1 {
   background: linear-gradient(145deg, #5ee0b7, #22b285);
 }

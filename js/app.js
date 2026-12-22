@@ -8,7 +8,6 @@ const LEVELS = {
   basic: { label: '기초', file: '기초.md' },
   normal: { label: '보통', file: '보통.md' },
   advanced: { label: '심화', file: '심화.md' },
-  multicultural: { label: '언어 지원', file: '다문화.md' },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -25,8 +24,7 @@ const els = {
 
 const state = {
   level: null,        // 지금 보고 있는 수준
-  lastLevel: null,    // 언어 지원 모드를 켜기 전에 보던 수준
-  multicultural: false,
+  langSupport: false, // 언어 지원 옵션(수준과 별개로 켜고 끔)
   loadToken: 0,       // 빠르게 여러 번 눌렀을 때 늦게 온 응답 무시
 };
 
@@ -81,7 +79,6 @@ function prepareMarkdown(md) {
   return text.trim();
 }
 
-// breaks: 언어 지원 자료는 한 줄에 한 문장씩 써 두었으므로 줄바꿈을 그대로 살림
 function renderMarkdown(md, { breaks = false } = {}) {
   if (!window.marked || !window.DOMPurify) {
     throw new Error('LIB_NOT_LOADED');
@@ -115,8 +112,7 @@ async function openLevel(level) {
   els.levelScreen.hidden = true;
   els.readerScreen.hidden = false;
   els.levelBadge.textContent = info.label;
-  els.levelBadge.classList.toggle('is-mc', level === 'multicultural');
-  els.mcNotice.hidden = level !== 'multicultural';
+  els.mcNotice.hidden = !state.langSupport;
   els.reader.dataset.level = level;
   els.reader.setAttribute('aria-busy', 'true');
   els.reader.textContent = '자료를 불러오는 중…';
@@ -124,10 +120,10 @@ async function openLevel(level) {
   try {
     const md = await loadMarkdown(info.file);
     if (token !== state.loadToken) return;
-    renderMarkdown(prepareMarkdown(md), { breaks: level === 'multicultural' });
-    tools.onContentLoaded({ multicultural: level === 'multicultural' });
+    renderMarkdown(prepareMarkdown(md));
+    await tools.onContentLoaded({ langSupport: state.langSupport });
     try {
-      await mountActivities(els.reader, level, { getLang: () => els.langSelect.value });
+      await mountActivities(els.reader, level, { getLang: () => (state.langSupport ? els.langSelect.value : null) });
     } catch (err) {
       if (token !== state.loadToken) return;
       const p = document.createElement('p');
@@ -154,34 +150,24 @@ function showLevelScreen() {
   window.scrollTo({ top: 0 });
 }
 
-function setMulticultural(on) {
-  state.multicultural = on;
+function setLangSupport(on) {
+  state.langSupport = on;
   els.mcToggle.setAttribute('aria-pressed', String(on));
   els.langSelect.disabled = !on;
+  els.mcNotice.hidden = !on || !state.level;
 }
 
 /* ---------- 이벤트 ---------- */
 document.querySelectorAll('.level-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    setMulticultural(false);
-    openLevel(card.dataset.level);
-  });
+  card.addEventListener('click', () => openLevel(card.dataset.level));
 });
 
-els.mcToggle.addEventListener('click', () => {
-  if (!state.multicultural) {
-    if (state.level && state.level !== 'multicultural') state.lastLevel = state.level;
-    setMulticultural(true);
-    openLevel('multicultural');
-  } else {
-    setMulticultural(false);
-    if (state.lastLevel) openLevel(state.lastLevel);
-    else showLevelScreen();
-  }
+// 언어 지원은 수준과 별개의 옵션: 어느 수준에서나 켜고 끌 수 있고, 수준 자료는 그대로 둔다
+els.mcToggle.addEventListener('click', async () => {
+  setLangSupport(!state.langSupport);
+  await tools.setLangSupport(state.langSupport);
 });
 
 els.backBtn.addEventListener('click', () => {
-  setMulticultural(false);
-  state.lastLevel = null;
   showLevelScreen();
 });

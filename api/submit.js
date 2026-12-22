@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     const cfg = readStoreConfig();
     if (!cfg) throw new ApiError(500, 'NO_STORE');
 
-    const who = { class_code: body.classCode, student_no: normalizeStudentNo(body.studentNo), level: body.level };
+    const who = { class_code: body.classCode, student_no: normalizeStudentNo(body.studentNo), level: body.level, lang_support: body.langSupport === true };
     if (body.kind === 'answers') {
       const rows = body.items.map((it) => ({ ...who, question_no: it.questionNo, answer: it.answer.trim() }));
       await insertRows(cfg, 'answers', rows);

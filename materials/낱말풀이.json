@@ -1,0 +1,53 @@
+{
+  "_설명": "언어 지원 옵션용 낱말 풀이. 번역은 모국어 화자 확인 권장",
+  "terms": [
+    {
+      "word": "트랜스포머",
+      "easy": "AI 글쓰기 모델의 바탕이 되는 기술",
+      "vi": "Transformer (mô hình biến đổi)",
+      "zh": "Transformer（变换器）"
+    },
+    {
+      "word": "토큰",
+      "easy": "문장을 나눈 작은 조각",
+      "vi": "token (mảnh nhỏ của câu)",
+      "zh": "词元 (cí yuán)"
+    },
+    {
+      "word": "임베딩",
+      "easy": "단어를 숫자 여러 개로 나타낸 것",
+      "vi": "nhúng (embedding)",
+      "zh": "嵌入 (qiàn rù)"
+    },
+    {
+      "word": "어텐션",
+      "easy": "중요한 단어에 더 집중하는 방법",
+      "vi": "chú ý (attention)",
+      "zh": "注意力 (zhù yì lì)"
+    },
+    {
+      "word": "확률",
+      "easy": "어떤 일이 일어날 가능성",
+      "vi": "xác suất",
+      "zh": "概率 (gài lǜ)"
+    },
+    {
+      "word": "예측",
+      "easy": "앞으로 올 것을 미리 짐작함",
+      "vi": "dự đoán",
+      "zh": "预测 (yù cè)"
+    },
+    {
+      "word": "온도",
+      "easy": "답이 얼마나 다양할지 정하는 설정값",
+      "vi": "nhiệt độ (temperature)",
+      "zh": "温度 (wēn dù)"
+    },
+    {
+      "word": "파라미터",
+      "easy": "AI가 배우면서 고치는 숫자",
+      "vi": "tham số",
+      "zh": "参数 (cān shù)"
+    }
+  ]
+}

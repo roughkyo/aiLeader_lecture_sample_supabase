@@ -174,7 +174,7 @@ main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
 .reader .speaking { background: var(--highlight); border-radius: 4px; }
 .reader .load-error { color: var(--term); }
 
-/* 밑줄 낱말(다문화 모드) */
+/* 밑줄 낱말(언어 지원 옵션) */
 .term {
   font: inherit;
   color: inherit;

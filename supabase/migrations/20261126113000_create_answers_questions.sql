@@ -24,7 +24,8 @@ create table if not exists public.answers (
   id          bigint generated always as identity primary key,
   class_code  text        not null check (class_code ~ '^[0-9A-Za-z-]{1,20}$'),
   student_no  text        not null check (student_no ~ '^([1-9][0-9]?|[1-6][1-9](0[1-9]|[1-5][0-9])|[1-6](0[1-9]|[12][0-9])(0[1-9]|[1-5][0-9]))$'),
-  level       text        not null check (level in ('basic', 'normal', 'advanced', 'multicultural')),
+  level       text        not null check (level in ('basic', 'normal', 'advanced')),
+  lang_support boolean    not null default false,
   question_no smallint    not null check (question_no between 1 and 5),
   answer      text        not null check (char_length(answer) between 1 and 1000),
   created_at  timestamptz not null default now()
@@ -33,7 +34,8 @@ create table if not exists public.answers (
 comment on table  public.answers             is '형성평가 확인 질문 답. 문항별 1줄. 실명 열 없음';
 comment on column public.answers.class_code  is '반 코드(예: 1-3)';
 comment on column public.answers.student_no  is '학번(숫자만). 실명 대신 사용';
-comment on column public.answers.level       is '고른 수준: basic, normal, advanced, multicultural';
+comment on column public.answers.level       is '고른 수준: basic, normal, advanced (성취수준 3단계)';
+comment on column public.answers.lang_support is '언어 지원 옵션을 켠 채 제출했는지(true/false). 학생 배경이 아니라 그때의 화면 설정이며, 이 값으로 나눈 뷰는 만들지 않음';
 comment on column public.answers.question_no is '형성평가 문항 번호(1~5)';
 comment on column public.answers.answer      is '학생 답(최대 1,000자)';
 comment on column public.answers.created_at  is '제출 시각(자동)';
@@ -48,7 +50,8 @@ create table if not exists public.questions (
   id            bigint generated always as identity primary key,
   class_code    text        not null check (class_code ~ '^[0-9A-Za-z-]{1,20}$'),
   student_no    text        not null check (student_no ~ '^([1-9][0-9]?|[1-6][1-9](0[1-9]|[1-5][0-9])|[1-6](0[1-9]|[12][0-9])(0[1-9]|[1-5][0-9]))$'),
-  level         text        not null check (level in ('basic', 'normal', 'advanced', 'multicultural')),
+  level         text        not null check (level in ('basic', 'normal', 'advanced')),
+  lang_support  boolean     not null default false,
   question_text text        not null check (char_length(question_text) between 1 and 300),
   hint_step     smallint    not null check (hint_step between 1 and 3),
   created_at    timestamptz not null default now()
@@ -57,13 +60,18 @@ create table if not exists public.questions (
 comment on table  public.questions               is '학생이 AI에게 한 질문과 받은 힌트 단계. 실명 열 없음';
 comment on column public.questions.class_code    is '반 코드(예: 1-3)';
 comment on column public.questions.student_no    is '학번(숫자만). 실명 대신 사용';
-comment on column public.questions.level         is '읽던 수준: basic, normal, advanced, multicultural';
+comment on column public.questions.level         is '읽던 수준: basic, normal, advanced (성취수준 3단계)';
+comment on column public.questions.lang_support is '언어 지원 옵션을 켠 채 질문했는지(true/false). 이 값으로 나눈 뷰는 만들지 않음';
 comment on column public.questions.question_text is '학생 질문(최대 300자)';
 comment on column public.questions.hint_step     is '그 질문으로 받은 힌트 단계(1~3)';
 comment on column public.questions.created_at    is '질문 시각(자동)';
 
 create index if not exists questions_class_student_created_idx
   on public.questions (class_code, student_no, created_at);
+
+-- 예전 버전 표가 이미 있는 프로젝트를 위한 보강(새 프로젝트에서는 아무 일도 하지 않음)
+alter table public.answers   add column if not exists lang_support boolean not null default false;
+alter table public.questions add column if not exists lang_support boolean not null default false;
 
 -- ============================================================
 -- 3. 접근 권한: RLS 켜기 (정책은 만들지 않음)

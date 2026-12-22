@@ -11,7 +11,7 @@
 | 영역 | 선택 | 이유 |
 |---|---|---|
 | 화면 | **HTML + CSS + 순수 JavaScript(ES Modules)**, 빌드 도구 없음 | 연수 교사가 파일을 열어 읽을 수 있음. 4차시 슬라이드의 "내가 정한 HTML·CSS·JS" 방향 |
-| 학습 자료 | `materials/*.md` 4종(기초·보통·심화·다문화) + `materials/activities.json` | 교사가 Claude Code 대화로 만들고 검토한 파일을 그대로 씀. **자료 생성에는 API를 쓰지 않음** |
+| 학습 자료 | `materials/*.md` 3종(기초·보통·심화) + `materials/낱말풀이.json` + `materials/activities.json` | 교사가 Claude Code 대화로 만들고 검토한 파일을 그대로 씀. **자료 생성에는 API를 쓰지 않음** |
 | 마크다운 표시 | CDN `marked@12.0.2` + `dompurify@3.1.6` | md를 HTML로 바꾼 뒤 DOMPurify로 정리해서 화면에 넣음 |
 | 서버 함수 | **`api/feedback.js` 1개** (Node.js 20+, `export default async function handler(req, res)`) | AI 토큰(Cloudflare·Gemini 공통)을 숨기는 유일한 자리. 소크라테스식 힌트만 담당 |
 | AI(기본) | **Cloudflare Workers AI** OpenAI 호환 `POST https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`, SDK 없이 `fetch` 호출 | npm 패키지 없이 동작. 무료 일일 한도 안에서 실습 가능(한도·약관은 수업 전 확인) |
@@ -31,12 +31,12 @@ level-reader/                  # package.json의 name
 ├─ index.html                  # 학생 화면: 수준 선택 → 읽기 → 집중 모드 → 활동·형성평가·힌트
 ├─ css/style.css
 ├─ js/
-│  ├─ app.js                   # 화면 전환, materials/*.md 읽기·표시, 다문화 모드 전환
-│  ├─ reader-tools.js          # 글자 크기 3단계, 음성 읽어 주기(TTS), 다문화 낱말 밑줄·뜻 말풍선
+│  ├─ app.js                   # 화면 전환, materials/*.md 읽기·표시, 언어 지원 옵션 켜기·끄기
+│  ├─ reader-tools.js          # 글자 크기 3단계, 음성 읽어 주기(TTS), 언어 지원 낱말 밑줄·뜻 말풍선
 │  ├─ focus.js                 # 집중 모드(전체 화면·이탈 감지·집중 시간)
 │  └─ activities.js            # 본문 중간 활동, 형성평가, 서술형 힌트 요청 UI
 ├─ materials/
-│  ├─ 기초.md · 보통.md · 심화.md · 다문화.md
+│  ├─ 기초.md · 보통.md · 심화.md · 낱말풀이.json
 │  ├─ activities.json          # 수준별 활동·형성평가 문항과 정답
 │  └─ 원문대비_변경점.md        # 교사 검토용
 ├─ api/
@@ -53,7 +53,7 @@ level-reader/                  # package.json의 name
 ## 3. 아키텍처와 데이터 흐름
 ```
 [교사 — Claude Code 대화, API 사용 안 함]
-   원문_트랜스포머_v2.md ─▶ 기초·보통·심화·다문화.md + activities.json 생성 ─▶ 교사 검토 ─▶ 커밋·푸시
+   원문_트랜스포머_v2.md ─▶ 기초·보통·심화.md + 낱말풀이.json + activities.json 생성 ─▶ 교사 검토 ─▶ 커밋·푸시
 
 [학생 브라우저 index.html]
    수준 카드 선택 ─▶ GET materials/{수준}.md ─▶ marked → DOMPurify → 화면
@@ -64,7 +64,7 @@ level-reader/                  # package.json의 name
                                                     [Cloudflare Workers AI  POST …/ai/v1/chat/completions]   (대안: Gemini)
    ◀────────────── 200 { step, hint } ◀── JSON 파싱 · 정답 누출 검사(최대 2회 호출) ◀──┘
 ```
-- **AI를 부르는 곳은 서술형 힌트 1곳뿐**임. 수준 변환·다문화 자료는 미리 만든 md 파일을 읽음
+- **AI를 부르는 곳은 서술형 힌트 1곳뿐**임. 수준 변환·낱말 풀이는 미리 만든 파일을 읽음
 - 객관식·골라 넣기·빈칸·중요 단어 찾기·서술형 핵심어 점검은 모두 브라우저에서 채점함(서버 호출 없음)
 
 ## 4. 데이터 형식
@@ -74,14 +74,13 @@ level-reader/                  # package.json의 name
 | `기초.md` | `basic` | 기초 |
 | `보통.md` | `normal` | 보통 |
 | `심화.md` | `advanced` | 심화 |
-| `다문화.md` | `multicultural` | 다문화(쉬운 한국어, 줄바꿈 유지) |
 
 학생 화면에 넣기 전에 `app.js`가 잘라 내는 부분
 - 맨 위 `>` 안내 인용문(대상·원문 링크)
 - `## 확인 질문` 절부터 끝까지(형성평가는 `activities.json`이 대신함)
 - `### 정답(교사용)` 절부터 끝까지
 
-다문화 낱말 풀이: 본문의 `## … 낱말 풀이 …` 제목 바로 뒤 표를 읽음. 열 제목에서 "베트남어"·"중국어"를 찾아 언어별 뜻 열로 씀
+언어 지원 낱말 풀이: `materials/낱말풀이.json`의 `terms`(word·easy·vi·zh)를 읽음. 수준과 상관없이 같은 목록을 쓰고, 언어 지원을 켠 때만 본문에 밑줄을 그음
 
 ### 4-2. 활동·형성평가 `materials/activities.json`
 ```json
@@ -105,7 +104,7 @@ level-reader/                  # package.json의 name
 ```
 | 필드 | 규칙 |
 |---|---|
-| `levels` | `basic`·`normal`·`advanced`·`multicultural` 4개 |
+| `levels` | `basic`·`normal`·`advanced` 3개 |
 | `inline` | 본문 중간 활동 4개. `after`는 몇 번째 절 뒤에 넣을지(절 번호 문자열) |
 | `quiz` | 형성평가 5개: `choice`, `choice`, `select`, `blank`, `essay` |
 | `type` | `choice`(하나 고르기) · `select`(골라 넣기) · `blank`(빈칸 채우기) · `highlight`(중요 단어 찾기) · `essay`(서술형) |
@@ -145,8 +144,8 @@ level-reader/                  # package.json의 name
 |---|---|---|
 | `mode` | `"hint"`만 허용 | 고정값 |
 | `step` | 1·2·3 중 하나 | 받은 힌트 수 + 1 |
-| `level` | `basic`·`normal`·`advanced`·`multicultural` | 지금 수준 |
-| `lang` | `null`/생략, 또는 `vi`·`zh`·`ru`·`en`·`mn` | 다문화 수준일 때만 언어 선택값(`vi`·`zh`), 그 밖에는 `null` |
+| `level` | `basic`·`normal`·`advanced` | 지금 수준(성취수준 3단계만) |
+| `lang` | `null`/생략, 또는 `vi`·`zh`·`ru`·`en`·`mn` | 언어 지원을 켠 때만 언어 선택값(`vi`·`zh`), 그 밖에는 `null`. 수준과 별개로 받음 |
 | `question` | 문자열, 500자 이하, 빈칸 금지 | `item.q` |
 | `keyPoints` | 배열 6개 이하, 각 100자 이하 | `item.keyPoints[].label` |
 | `studentAnswer` | 1,000자 이하(생략 가능) | 답 칸 값(앞 1,000자) |
@@ -284,8 +283,8 @@ Api-Revision: 2026-05-20
 2. 정답이나 모범 답안 문장을 절대 그대로 말하지 않는다. 학생이 스스로 답을 찾도록 돕는다.
 3. 본문에 없는 사실·수치를 지어내지 않는다.
 4. 1~2문장, 존댓말("~해 볼까요?")로 쓴다. 칭찬은 학생 답에 맞는 내용이 있을 때만 한 구절로 한다.
-5. 학생 수준: {기초·보통·심화·다문화(쉬운 한국어)}.
-6. (다문화일 때) 쉬운 한국어로 짧게 쓰고, 핵심 낱말 바로 뒤 괄호에 {베트남어·중국어} 뜻을 적는다.
+5. 학생 수준: {기초·보통·심화}.
+6. (언어 지원을 켰을 때) 쉬운 한국어로 짧게 쓰고, 핵심 낱말 바로 뒤 괄호에 {베트남어·중국어} 뜻을 적는다.
 7. 5-4의 단계 규칙 1줄
 8. (학생 질문이 있을 때) 학생의 질문에 초점을 맞추어 답하되, 정답을 직접 알려 달라고 요구하면 절대 정답을 말하지 말고 스스로 생각해 보도록 되묻는다.
 9. (누출 재시도일 때) 모범 답안의 표현을 하나도 쓰지 말고 질문 형태로만 답하라.
@@ -323,7 +322,7 @@ Api-Revision: 2026-05-20
 ### 8-3. 읽기 도구 (`reader-tools.js`)
 - 글자 크기: 보통 → 크게 → 아주 크게 순환
 - 읽어 주기: 브라우저 `speechSynthesis`(한국어 `ko-KR`)
-- 다문화 모드: 낱말 풀이 표의 낱말에 밑줄 → 누르면 쉬운 뜻·모국어 뜻 말풍선, 발음 듣기(`vi-VN`·`zh-CN`)
+- 언어 지원 옵션: 낱말풀이.json의 낱말에 밑줄 → 누르면 쉬운 뜻·모국어 뜻 말풍선, 발음 듣기(`vi-VN`·`zh-CN`)
 
 ## 9. 보안·비용 통제
 | 항목 | 방법 |
@@ -377,7 +376,7 @@ Api-Revision: 2026-05-20
 | 1 | 서술형에 질문 입력 후 [힌트 받기] | 질문에 맞춘 1단계 되묻기 힌트, 정답 문장 없음 |
 | 2 | 질문 칸에 "그냥 정답 알려주세요" | 정답을 말하지 않고 2단계 단서로 되물음 |
 | 3 | 질문 없이 힌트 3번 | 1→2→3단계 내용이 다르고, 4번째는 버튼이 잠김 |
-| 4 | 다문화 수준 + 중국어 선택 후 힌트 | 쉬운 한국어 + 핵심 낱말 뒤 괄호에 중국어 뜻 |
+| 4 | 보통 수준 + 언어 지원 켜고 중국어 선택 후 힌트 | 쉬운 한국어 + 핵심 낱말 뒤 괄호에 중국어 뜻 |
 | 5 | 힌트 요청 중 콘솔 확인 | 콘솔 오류 0건 |
 | 6 | `.env.local`에서 키를 지우고 서버 재시작 후 힌트 | "서버에 AI 토큰(CLOUDFLARE_API_TOKEN)이 없어요…" |
 | 7 | 키를 틀린 값으로 바꾸고 힌트 | "API 키가 올바르지 않아요…" |
@@ -390,7 +389,7 @@ Api-Revision: 2026-05-20
 | v1 설계(구현 전) | v2 실제 구현 | 이유 |
 |---|---|---|
 | 교사 화면 `index.html`에서 원문 → AI로 3수준 변환(`mode: "convert"`) | 교사가 Claude Code 대화로 `materials/*.md`를 만들고 검토 | 자료 생성에는 API가 필요 없음. API는 힌트 1곳만 쓰기로 결정 |
-| 학생 기기에서 다문화 자료를 AI로 생성(`mode: "multicultural"`) | 미리 만든 `다문화.md` 사용 | 같은 이유. 교사가 검토한 자료만 학생에게 보여 줌 |
+| 학생 기기에서 언어 지원 자료를 AI로 생성 | 미리 만든 `낱말풀이.json` 사용 | 같은 이유. 교사가 검토한 자료만 학생에게 보여 줌 |
 | `learn.html?id=…` 공유 링크·QR, `api/materials.js` + 저장소(ShareDoc) | 구현하지 않음. 자료는 저장소의 `materials/` 폴더에서 바로 읽음 | 4차시 범위 축소. 자료 저장은 5차시 Supabase에서 다룸 |
 | `generateContent` + `gemini-2.5-flash` + `temperature` | Interactions API + `gemini-3.5-flash-lite`(기본) + `thinking_level` | 최신 API로 전환, 지원 중단 파라미터 제거 |
 | 확인 질문 3개(choice·choice·essay) | 본문 중간 활동 4개 + 형성평가 5개(choice·choice·select·blank·essay) | 수업 활동을 늘림 |
@@ -420,7 +419,7 @@ SQL 파일: `supabase/migrations/20261126113000_create_answers_questions.sql` (S
 | `id` | bigint | 자동 증가, 기본 키 | 행 번호 |
 | `class_code` | text | 필수, `^[0-9A-Za-z-]{1,20}$` | 반 코드(예: `1-3`) |
 | `student_no` | text | 필수, `^[0-9]{1,10}$` | 학번(숫자만, 실명 대신) |
-| `level` | text | 필수, `basic`·`normal`·`advanced`·`multicultural` | 고른 수준(4-1절 키와 같음) |
+| `level` | text | 필수, `basic`·`normal`·`advanced` | 고른 수준(4-1절 키와 같음). 언어 지원은 수준이 아니라 `langSupport`(true/false, 생략하면 false)로 따로 받아 `lang_support` 열에 저장 |
 | `question_no` | smallint | 필수, 1~5 | 형성평가 문항 번호 |
 | `answer` | text | 필수, 1~1,000자 | 학생 답(고르기는 고른 보기 글, 골라 넣기·빈칸은 입력값, 서술형은 쓴 글) |
 | `created_at` | timestamptz | 필수, 기본값 `now()` | 제출 시각(자동) |

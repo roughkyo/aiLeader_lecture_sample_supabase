@@ -359,7 +359,7 @@ function buildEssay(item, { ctx } = {}) {
       return;
     }
     try {
-      await saveSubmission({ kind: 'question', ...student, level: ctx?.level ?? 'normal', questionText, hintStep });
+      await saveSubmission({ kind: 'question', ...student, level: ctx?.level ?? 'normal', langSupport: Boolean(ctx?.getLang?.()), questionText, hintStep });
     } catch (err) {
       hintStatus.textContent = `힌트는 받았지만 질문을 저장하지 못했어요. ${SAVE_ERRORS[err.message] ?? ''}`.trim();
     }
@@ -580,7 +580,7 @@ function buildQuiz(items, ctx) {
     const sent = [...pending].map(([questionNo, answer]) => ({ questionNo, answer }));
     let ok = false;
     try {
-      const n = await saveSubmission({ kind: 'answers', ...student, level: ctx?.level ?? 'normal', items: sent });
+      const n = await saveSubmission({ kind: 'answers', ...student, level: ctx?.level ?? 'normal', langSupport: Boolean(ctx?.getLang?.()), items: sent });
       sent.forEach(({ questionNo, answer }) => { if (pending.get(questionNo) === answer) pending.delete(questionNo); });
       saveStatus.textContent = `✓ 답 ${n}개를 저장했어요. (반 코드 ${student.classCode} · 학번 ${student.studentNo})`;
       ok = true;
@@ -721,7 +721,7 @@ export async function mountActivities(reader, level, { getLang } = {}) {
   const bodyText = readBodyText(reader);
   const ctx = {
     level,
-    getLang: () => (level === 'multicultural' ? getLang?.() ?? null : null),
+    getLang: () => getLang?.() ?? null,   // 언어 지원이 켜져 있을 때만 언어 코드, 꺼져 있으면 null
     getBody: () => bodyText,
   };
 

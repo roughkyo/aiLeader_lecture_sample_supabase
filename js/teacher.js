@@ -19,7 +19,7 @@ const els = {
   questionsBody: document.querySelector('#questionsTable tbody'),
 };
 
-const LEVEL_LABEL = { basic: '기초', normal: '보통', advanced: '심화', multicultural: '언어 지원' };
+const LEVEL_LABEL = { basic: '기초', normal: '보통', advanced: '심화' };
 const ERRORS = {
   UNAUTHORIZED: '교사 코드가 맞지 않아요.',
   NO_TEACHER_CODE: '서버에 TEACHER_CODE가 없어요. .env.local 또는 배포 환경변수를 확인해 주세요.',

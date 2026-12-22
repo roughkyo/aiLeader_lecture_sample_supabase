@@ -158,13 +158,9 @@ export default async function handler(req, res) {
     const results = await Promise.all(tasks);
     const [levelRows, quizRows, hintRows, qTextRows, qStuRows, aStuRows] = results;
 
-    // 다문화 전용 뷰는 두지 않고 기본 3수준(기초·보통·심화)을 항상 포함.
-    // 혹시 다문화 수준 데이터가 해당 반에 1건 이상 있으면 합계 일치를 위해 함께 반환.
+    // 수준은 기초·보통·심화 3단계만 집계한다. 언어 지원 사용 여부로 나눈 뷰·통계는 두지 않는다.
     const levelMap = new Map(levelRows.map((r) => [r.level, r]));
     const levelOrder = [...CORE_LEVELS];
-    if (levelMap.has('multicultural') && (Number(levelMap.get('multicultural')?.question_count) || 0) > 0) {
-      levelOrder.push('multicultural');
-    }
     const levels = levelOrder.map((lv) => {
       const row = levelMap.get(lv);
       return {

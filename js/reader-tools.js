@@ -1,10 +1,12 @@
 // 읽기 도구: 언어 지원 낱말 밑줄·뜻 말풍선, 글자 크게 보기, 음성 읽어 주기
 
-// 낱말 풀이 표의 열 제목에서 이 글자를 찾아 언어별 뜻 열을 고른다
 const LANGS = {
-  vi: { label: '베트남어', match: '베트남어', speech: 'vi-VN', htmlLang: 'vi' },
-  zh: { label: '중국어', match: '중국어', speech: 'zh-CN', htmlLang: 'zh' },
+  vi: { label: '베트남어', speech: 'vi-VN', htmlLang: 'vi' },
+  zh: { label: '중국어', speech: 'zh-CN', htmlLang: 'zh' },
 };
+
+// 낱말 풀이는 materials/낱말풀이.json에서 읽는다(수준과 상관없이 같은 목록)
+const GLOSSARY_URL = 'materials/낱말풀이.json';
 
 const SIZES = [
   { key: 'normal', label: '보통' },
@@ -16,6 +18,8 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function initReaderTools({ reader, langSelect, fontBtn, speakBtn, popover }) {
   let glossary = new Map();   // 낱말 → { word, easy, meanings: { vi, zh } }
+  let glossaryLoaded = false;
+  let langOn = false;         // 언어 지원 옵션이 켜져 있는지
   let openTerm = null;        // 지금 말풍선이 열린 밑줄 낱말 버튼
 
   /* ---------- 글자 크게 보기 ---------- */
@@ -33,37 +37,26 @@ export function initReaderTools({ reader, langSelect, fontBtn, speakBtn, popover
   });
   applySize();
 
-  /* ---------- 낱말 풀이 표 읽기 ---------- */
-  function parseGlossary() {
-    const heading = [...reader.querySelectorAll('h2')].find((h) => h.textContent.includes('낱말 풀이'));
-    if (!heading) return new Map();
-    let table = heading.nextElementSibling;
-    while (table && table.tagName !== 'TABLE' && !/^H[1-2]$/.test(table.tagName)) {
-      table = table.nextElementSibling;
+  /* ---------- 낱말 풀이 읽기 ---------- */
+  async function loadGlossary() {
+    if (glossaryLoaded) return;
+    try {
+      const res = await fetch(GLOSSARY_URL, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      glossary = new Map(
+        (data.terms ?? []).map((t) => [t.word, { word: t.word, easy: t.easy ?? '', meanings: { vi: t.vi ?? '', zh: t.zh ?? '' } }]),
+      );
+      glossaryLoaded = true;
+    } catch {
+      glossary = new Map();   // 풀이를 못 읽어도 본문은 그대로 보여 준다
     }
-    if (!table || table.tagName !== 'TABLE') return new Map();
+  }
 
-    const headers = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-    const col = (keyword) => headers.findIndex((h) => h.includes(keyword));
-    const easyCol = col('뜻');
-    const langCols = Object.fromEntries(
-      Object.entries(LANGS).map(([code, info]) => [code, col(info.match)]),
-    );
-
-    const map = new Map();
-    table.querySelectorAll('tbody tr').forEach((tr) => {
-      const cells = [...tr.children].map((td) => td.textContent.trim());
-      const word = cells[0];
-      if (!word) return;
-      map.set(word, {
-        word,
-        easy: easyCol >= 0 ? cells[easyCol] : '',
-        meanings: Object.fromEntries(
-          Object.entries(langCols).map(([code, i]) => [code, i >= 0 ? cells[i] : '']),
-        ),
-      });
-    });
-    return map;
+  // 밑줄 버튼을 원래 글자로 되돌린다
+  function removeUnderlines() {
+    reader.querySelectorAll('.term').forEach((btn) => btn.replaceWith(document.createTextNode(btn.dataset.word)));
+    reader.normalize();
   }
 
   /* ---------- 본문 낱말에 밑줄 ---------- */
@@ -90,7 +83,7 @@ export function initReaderTools({ reader, langSelect, fontBtn, speakBtn, popover
     const walker = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const parent = node.parentElement;
-        if (!parent || parent.closest('h1, h2, h3, table, button, code, pre')) {
+        if (!parent || parent.closest('h1, h2, h3, table, button, code, pre, .activity, .quiz')) {
           return NodeFilter.FILTER_REJECT;
         }
         return testRe.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
@@ -232,7 +225,7 @@ export function initReaderTools({ reader, langSelect, fontBtn, speakBtn, popover
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'ko-KR';
-    u.rate = reader.dataset.level === 'multicultural' ? 0.85 : 1;
+    u.rate = langOn ? 0.85 : 1;
     u.onend = () => speakNext(mySession);
     u.onerror = () => { if (mySession === session) stopSpeaking(); };
     synth.speak(u);
@@ -270,15 +263,25 @@ export function initReaderTools({ reader, langSelect, fontBtn, speakBtn, popover
   window.addEventListener('pagehide', stopSpeaking);
 
   /* ---------- 밖에서 부르는 함수 ---------- */
+  async function applyLangSupport(on) {
+    langOn = on;
+    closePopover();
+    removeUnderlines();
+    if (!on) return;
+    await loadGlossary();
+    underlineTerms();
+  }
+
   return {
-    onContentLoaded({ multicultural }) {
-      glossary = multicultural ? parseGlossary() : new Map();
-      if (multicultural) underlineTerms();
+    // 수준 자료를 새로 그린 뒤 부른다. 옵션이 켜져 있으면 낱말에 밑줄을 긋는다
+    async onContentLoaded({ langSupport }) {
+      await applyLangSupport(langSupport);
     },
+    // 언어 지원 옵션만 켜거나 끌 때 부른다(수준 자료는 다시 불러오지 않음)
+    setLangSupport: (on) => applyLangSupport(on),
     reset() {
       stopSpeaking();
       closePopover();
-      glossary = new Map();
     },
     closePopover: () => closePopover(),
   };

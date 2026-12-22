@@ -9,9 +9,9 @@ const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_THINKING = new Set(['minimal', 'low', 'medium', 'high']);
 const TIMEOUT_MS = 25000;
 
-const LEVELS = ['basic', 'normal', 'advanced', 'multicultural'];
+const LEVELS = ['basic', 'normal', 'advanced'];   // 언어 지원은 수준이 아니라 lang 값(vi·zh 등)으로 따로 받는다
 const LANG_NAMES = { vi: '베트남어', zh: '중국어', ru: '러시아어', en: '영어', mn: '몽골어' };
-const LEVEL_NAMES = { basic: '기초', normal: '보통', advanced: '심화', multicultural: '언어 지원(쉬운 한국어)' };
+const LEVEL_NAMES = { basic: '기초', normal: '보통', advanced: '심화' };
 
 const STEP_RULES = {
   1: '1단계(되묻기): 학생의 답을 보고 생각을 여는 질문을 하나만 한다. 개념 이름을 직접 알려 주지 않는다.',

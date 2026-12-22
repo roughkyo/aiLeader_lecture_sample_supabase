@@ -4,7 +4,7 @@
 -- 개인정보·보호 원칙
 --  * 기존 answers·questions 표의 열·제약·RLS는 변경하지 않는다.
 --  * 학생 순위·합계 점수를 만드는 뷰는 두지 않는다.
---  * 다문화 학생 전용 뷰는 따로 만들지 않는다.
+--  * 언어 지원 사용 여부(lang_support)로 나눈 전용 뷰는 따로 만들지 않는다.
 --  * 새 표·뷰·함수 모두 브라우저 키(anon·authenticated)에서 권한을 회수한다.
 --  * 뷰 4개 모두 security_invoker = true로 생성해 호출자 권한·RLS를 따른다.
 --  * 서버 함수(api/stats.js)가 secret key(service_role)로만 조회한다.
@@ -15,7 +15,7 @@
 -- 1. answer_keys — 확인 질문 1~4번 정답 기준 (materials/activities.json 기준)
 -- ============================================================================
 create table if not exists public.answer_keys (
-  level       text      not null check (level in ('basic', 'normal', 'advanced', 'multicultural')),
+  level       text      not null check (level in ('basic', 'normal', 'advanced')),
   question_no smallint  not null check (question_no between 1 and 4),
   slot_no     smallint  not null check (slot_no >= 1),
   match       text      not null check (match in ('exact', 'blank')),
@@ -49,11 +49,6 @@ insert into public.answer_keys (level, question_no, slot_no, match, accepted) va
   ('advanced', 4, 1, 'blank', '768'),
   ('advanced', 4, 2, 'blank', '12'),
 
-  -- 다문화 (기존 저장 행 호환용 정답 기준, 별도 다문화 뷰는 만들지 않음)
-  ('multicultural', 1, 1, 'exact', '다음 단어 맞히기'),
-  ('multicultural', 2, 1, 'exact', '2017년'),
-  ('multicultural', 3, 1, 'exact', '비슷합니다'),
-  ('multicultural', 4, 1, 'blank', '예측')
 on conflict do nothing;
 
 alter table public.answer_keys enable row level security;
