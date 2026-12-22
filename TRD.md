@@ -46,14 +46,14 @@ level-reader/                  # package.json의 name
 ├─ .env.example                # 환경변수 견본(진짜 키 금지)
 ├─ .env.local                  # (로컬 전용) 실제 키 — .gitignore로 제외
 ├─ .gitignore                  # .env, .env.* 제외(.env.example만 허용)
-├─ 원문_트랜스포머_v1.md · 원문_트랜스포머_v2.md
+├─ 원문_트랜스포머_v1.md · 원문_트랜스포머_v3.md
 └─ 설계명세서.md · PRD.md · TRD.md · README.md
 ```
 
 ## 3. 아키텍처와 데이터 흐름
 ```
 [교사 — Claude Code 대화, API 사용 안 함]
-   원문_트랜스포머_v2.md ─▶ 기초·보통·심화.md + 낱말풀이.json + activities.json 생성 ─▶ 교사 검토 ─▶ 커밋·푸시
+   원문_트랜스포머_v3.md ─▶ 기초·보통·심화.md + 낱말풀이.json + activities.json 생성 ─▶ 교사 검토 ─▶ 커밋·푸시
 
 [학생 브라우저 index.html]
    수준 카드 선택 ─▶ GET materials/{수준}.md ─▶ marked → DOMPurify → 화면

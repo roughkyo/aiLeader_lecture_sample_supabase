@@ -83,3 +83,8 @@ alter table public.questions enable row level security;
 -- 테이블 권한도 회수해 한 번 더 막는다. (서버 함수의 service_role에는 영향 없음)
 revoke all on table public.answers   from anon, authenticated;
 revoke all on table public.questions from anon, authenticated;
+
+-- 새 Supabase 프로젝트는 새 테이블을 Data API에 자동으로 열지 않아서 서버 함수(service_role)에도 권한이 없다.
+-- 이 두 줄이 없으면 저장 시 권한 오류(42501)로 실패한다. (anon·authenticated 차단은 위에서 그대로 유지)
+grant select, insert, update, delete on table public.answers   to service_role;
+grant select, insert, update, delete on table public.questions to service_role;
